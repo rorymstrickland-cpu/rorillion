@@ -356,14 +356,12 @@
 
   decorate(); fit();
   const saved = store.get(SAVE_KEY);
-  // Opening the link starts fresh after a finished or abandoned game. A refresh always keeps your place.
+  // Opening the link always starts a new game. Only a refresh in the middle of a game keeps your place.
   const nav = performance.getEntriesByType("navigation")[0];
   const refreshed = !!nav && nav.type === "reload";
-  const over = saved && (saved.phase === "results" || Date.now() - saved.deadline > 10 * 60 * 1000);
-  if (isUsable(saved) && (refreshed || !over)) {
+  if (refreshed && isUsable(saved) && saved.phase !== "results") {
     game = saved;
     if (game.phase === "question") paintQuestion();
-    else if (game.phase === "reveal") paintReveal(false);
-    else paintResults(false);
+    else paintReveal(false);
   } else goHome();
 })();
