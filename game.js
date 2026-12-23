@@ -25,7 +25,7 @@
   };
 
   // phase: home, question, reveal, results. results[i] is written once, when question i ends.
-  const fresh = () => ({ phase: "home", index: 0, deadline: 0, extended: false, draft: "", results: [] });
+  const fresh = () => ({ phase: "home", index: 0, deadline: 0, extended: false, draft: "", lastMiss: "", results: [] });
   let game = fresh();
   let ticker = 0, lockedUntil = 0, lastSaid = 0;
 
@@ -123,7 +123,7 @@
   }
 
   function openQuestion(i) {
-    game.phase = "question"; game.index = i; game.draft = ""; game.extended = false;
+    game.phase = "question"; game.index = i; game.draft = ""; game.lastMiss = ""; game.extended = false;
     game.deadline = Date.now() + SECONDS * 1000;
     lastSaid = 0;
     save(); paintQuestion();
@@ -158,7 +158,7 @@
   // When time runs out, whatever is already typed still counts as the answer.
   function timeUp() {
     const typed = $("answer").value.trim();
-    if (!typed) return finishQuestion({ typed: "", reason: "time" });
+    if (!typed) return finishQuestion({ typed: game.lastMiss || "", reason: "time" });
     const r = match(question(), typed, ARTIST_ALIASES);
     if (r.status === "clarify") return finishQuestion({ typed, reason: "vague" });
     finishQuestion({ typed, found: r.answer, reason: r.reason });
@@ -175,7 +175,12 @@
       return nudge("That could mean more than one thing. Be more specific.");
     }
     if (r.reason === "empty") return nudge("Type an answer first.");
-    finishQuestion({ typed, found: r.answer, reason: r.reason });
+    if (r.status !== "correct") {
+      // Wrong guesses never end the question. Clear the box and keep the clock running.
+      game.lastMiss = typed; game.draft = ""; $("answer").value = ""; save();
+      return nudge(`No echo for “${typed}”. ` + (r.reason === "artist" ? "That’s an artist, so try a song title." : "Try again."));
+    }
+    finishQuestion({ typed, found: r.answer });
   }
 
   function nudge(text) {
@@ -206,14 +211,14 @@
     const c = color(r.rarity);
     $("reveal").style.setProperty("--c", c); $("beam").style.setProperty("--c", c);
     $("reveal").className = "r-" + (r.rarity || "wrong");
-    $("rTier").textContent = r.rarity ? RARITIES[r.rarity].name : r.reason === "time" ? "Time’s up" : "Not on the list";
+    $("rTier").textContent = r.rarity ? RARITIES[r.rarity].name : "Time’s up";
     $("rAnswer").textContent = r.rarity ? r.answer : r.typed ? `“${r.typed}”` : "";
     $("rArtist").textContent = r.artist;
     $("rPoints").textContent = r.points ? `+${r.points}` : "0";
     $("rWhy").textContent = r.explanation ||
       (r.reason === "artist" ? "That’s an artist. This one needed a song title." :
        r.reason === "vague" ? "Too vague to count, and time ran out." :
-       r.reason === "time" ? "No answer went in, so no points this time." : "");
+       r.reason === "time" ? "No points this time." : "");
     $("next").textContent = game.index === QUESTIONS.length - 1 ? "See my results" : "Next question";
     $("reveal").hidden = false;
     $("beam").className = "beam"; void $("beam").offsetWidth;
@@ -333,7 +338,6 @@
   $("answer").addEventListener("input", e => {
     if (game.phase !== "question") return;
     game.draft = e.target.value; save();
-    if ($("hint").className) { $("hint").className = ""; $("hint").textContent = question().hint || ""; }
   });
   $("answer").addEventListener("keydown", e => { if (e.key === "Enter" && e.repeat) e.preventDefault(); });
   $("submit").addEventListener("pointerdown", e => e.preventDefault()); // keep the keyboard open

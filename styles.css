@@ -105,7 +105,7 @@ form{display:flex;gap:10px}
 #answer::placeholder{color:#5d7391}
 #answer:focus-visible{outline:3px solid #fff;outline-offset:2px}
 form .btn{padding:0 20px;min-height:58px}
-#hint{min-height:28px;margin-top:12px;color:var(--soft)}
+#hint{overflow-wrap:anywhere;min-height:28px;margin-top:12px;color:var(--soft)}
 #hint.ask{color:#ffd9ae;font-weight:700}
 .shake{animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-8px)}50%{transform:translateX(7px)}75%{transform:translateX(-4px)}}
